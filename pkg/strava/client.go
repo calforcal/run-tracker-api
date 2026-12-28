@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -35,18 +36,36 @@ func New(clientID, clientSecret string, httpClient *http.Client) *Client {
 	return &Client{httpClient: httpClient, clientID: clientID, clientSecret: clientSecret}
 }
 
+func (c *Client) do(req *http.Request) (*http.Response, error) {
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, redactURLError(req, err)
+	}
+	return resp, nil
+}
+
+func redactURLError(req *http.Request, err error) error {
+	var urlErr *url.Error
+	if !errors.As(err, &urlErr) {
+		return err
+	}
+	return fmt.Errorf("strava %s %s://%s%s: %w", req.Method, req.URL.Scheme, req.URL.Host, req.URL.Path, urlErr.Err)
+}
+
 func (c *Client) ExchangeCodeForToken(ctx context.Context, code string) (TokenResponse, error) {
-	reqURL := fmt.Sprintf(
-		"%s/oauth/token?client_id=%s&client_secret=%s&code=%s&grant_type=authorization_code",
-		baseURL, c.clientID, c.clientSecret, code,
-	)
+	params := url.Values{}
+	params.Set("client_id", c.clientID)
+	params.Set("client_secret", c.clientSecret)
+	params.Set("code", code)
+	params.Set("grant_type", "authorization_code")
+	reqURL := fmt.Sprintf("%s/oauth/token?%s", baseURL, params.Encode())
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, reqURL, nil)
 	if err != nil {
 		return TokenResponse{}, err
 	}
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return TokenResponse{}, err
 	}
@@ -88,7 +107,7 @@ func (c *Client) RefreshToken(ctx context.Context, refreshToken string) (Refresh
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return RefreshTokenResponse{}, err
 	}
@@ -109,7 +128,7 @@ func (c *Client) GetAthlete(ctx context.Context, accessToken string) (Athlete, e
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return Athlete{}, err
 	}
@@ -130,7 +149,7 @@ func (c *Client) GetAthleteActivities(ctx context.Context, accessToken string) (
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +170,7 @@ func (c *Client) GetDetailedActivity(ctx context.Context, accessToken, activityI
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return DetailedActivity{}, err
 	}
@@ -175,7 +194,7 @@ func (c *Client) GetActivityStream(ctx context.Context, accessToken, activityID 
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +227,7 @@ func (c *Client) CreateSubscription(ctx context.Context, callbackURL, verifyToke
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return WebhookSubscriptionResponse{}, err
 	}
@@ -243,7 +262,7 @@ func (c *Client) ListSubscriptions(ctx context.Context) ([]WebhookSubscriptionRe
 		return nil, err
 	}
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -269,7 +288,7 @@ func (c *Client) DeleteSubscription(ctx context.Context, stravaSubscriptionID in
 		return err
 	}
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return err
 	}
