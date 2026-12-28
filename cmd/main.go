@@ -42,6 +42,9 @@ func main() {
 	logger, _ := zap.NewProduction()
 
 	cfg := config.New()
+	if err := cfg.Validate(); err != nil {
+		logger.Fatal("invalid configuration", zap.Error(err))
+	}
 
 	tokenCipher, err := tokencipher.New(cfg.TokenEncryptionKey)
 	if err != nil {

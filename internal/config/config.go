@@ -1,6 +1,8 @@
 package config
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"strings"
 )
@@ -55,6 +57,19 @@ func New() *Config {
 		TokenEncryptionKey: os.Getenv("TOKEN_ENCRYPTION_KEY"),
 		CORSAllowedOrigins: splitAndTrim(envOrDefault("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),
 	}
+}
+
+const MinJWTSecretLen = 32
+
+func (c *Config) Validate() error {
+	var errs []error
+	if len(c.JwtSecret) < MinJWTSecretLen {
+		errs = append(errs, fmt.Errorf("JWT_SECRET must be at least %d characters (got %d)", MinJWTSecretLen, len(c.JwtSecret)))
+	}
+	if c.WebhookToken == "" {
+		errs = append(errs, errors.New("WEBHOOK_TOKEN must be set"))
+	}
+	return errors.Join(errs...)
 }
 
 func envOrDefault(key, fallback string) string {

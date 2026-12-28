@@ -5,6 +5,7 @@ package webhook
 
 import (
 	"context"
+	"crypto/subtle"
 	"fmt"
 	"strconv"
 	"time"
@@ -84,7 +85,8 @@ func (s *service) DeleteSubscription(ctx context.Context) error {
 }
 
 func (s *service) VerifyCallback(ctx context.Context, hubMode, hubChallenge, hubVerifyToken string) (string, error) {
-	if hubVerifyToken != s.verifyToken || hubChallenge == "" {
+	if s.verifyToken == "" || hubChallenge == "" ||
+		subtle.ConstantTimeCompare([]byte(hubVerifyToken), []byte(s.verifyToken)) != 1 {
 		return "", fmt.Errorf("invalid verification parameters")
 	}
 	return hubChallenge, nil
