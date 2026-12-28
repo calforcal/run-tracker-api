@@ -25,6 +25,7 @@ type Config struct {
 	WebhookAdminToken   string
 	WebhookCallbackURL  string
 	SpotifyRedirectURI  string
+	TokenEncryptionKey  string
 	CORSAllowedOrigins  []string
 }
 
@@ -42,14 +43,17 @@ func New() *Config {
 		DBUser:              os.Getenv("DB_USER"),
 		DBPassword:          os.Getenv("DB_PASSWORD"),
 		DBName:              os.Getenv("DB_NAME"),
-		DBSSLMode:           envOrDefault("DB_SSLMODE", "disable"),
-		MigrationsDir:       os.Getenv("GOOSE_MIGRATION_DIR"),
-		JwtSecret:           os.Getenv("JWT_SECRET"),
-		WebhookToken:        os.Getenv("WEBHOOK_TOKEN"),
-		WebhookAdminToken:   os.Getenv("WEBHOOK_ADMIN_TOKEN"),
-		WebhookCallbackURL:  os.Getenv("WEBHOOK_CALLBACK_URL"),
-		SpotifyRedirectURI:  os.Getenv("SPOTIFY_REDIRECT_URI"),
-		CORSAllowedOrigins:  splitAndTrim(envOrDefault("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),
+		// Default to encrypted connections; local Docker Postgres has no TLS
+		// and must opt out explicitly with DB_SSLMODE=disable.
+		DBSSLMode:          envOrDefault("DB_SSLMODE", "require"),
+		MigrationsDir:      os.Getenv("GOOSE_MIGRATION_DIR"),
+		JwtSecret:          os.Getenv("JWT_SECRET"),
+		WebhookToken:       os.Getenv("WEBHOOK_TOKEN"),
+		WebhookAdminToken:  os.Getenv("WEBHOOK_ADMIN_TOKEN"),
+		WebhookCallbackURL: os.Getenv("WEBHOOK_CALLBACK_URL"),
+		SpotifyRedirectURI: os.Getenv("SPOTIFY_REDIRECT_URI"),
+		TokenEncryptionKey: os.Getenv("TOKEN_ENCRYPTION_KEY"),
+		CORSAllowedOrigins: splitAndTrim(envOrDefault("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),
 	}
 }
 

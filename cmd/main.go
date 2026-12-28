@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"log"
 
 	"run-tracker-api/api"
@@ -23,6 +24,7 @@ import (
 	listeningservice "run-tracker-api/internal/services/listening"
 	userservice "run-tracker-api/internal/services/user"
 	webhookservice "run-tracker-api/internal/services/webhook"
+	"run-tracker-api/internal/tokencipher"
 
 	"github.com/joho/godotenv"
 	"github.com/labstack/echo/v4"
@@ -41,9 +43,20 @@ func main() {
 
 	cfg := config.New()
 
+	tokenCipher, err := tokencipher.New(cfg.TokenEncryptionKey)
+	if err != nil {
+		logger.Fatal("invalid TOKEN_ENCRYPTION_KEY", zap.Error(err))
+	}
+
 	db := postgres.Connect(cfg, logger)
 
-	userRepo := postgres.NewUserRepository(db)
+	if n, err := postgres.EncryptLegacyTokens(context.Background(), db, tokenCipher); err != nil {
+		logger.Fatal("error encrypting legacy plaintext tokens", zap.Error(err))
+	} else if n > 0 {
+		logger.Info("encrypted legacy plaintext tokens", zap.Int("users", n))
+	}
+
+	userRepo := postgres.NewUserRepository(db, tokenCipher)
 	webhookRepo := postgres.NewWebhookRepository(db)
 	listeningRepo := postgres.NewListeningHistoryRepository(db)
 
